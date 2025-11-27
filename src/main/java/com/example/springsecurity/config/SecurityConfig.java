@@ -1,16 +1,16 @@
 package com.example.springsecurity.config;
 
+import com.example.springsecurity.service.UserInfoService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -18,40 +18,35 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+    @Autowired
+    private UserInfoService userInfoService;
+
+    // --- THÊM ĐOẠN NÀY (Inject từ AppConfig) ---
+    @Autowired
+    private PasswordEncoder passwordEncoder; 
+    // -------------------------------------------
 
     @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder encoder) {
-        // Sửa lại thành "trung" cho đúng bài
-        UserDetails admin = User.withUsername("trung")
-                .password(encoder.encode("123"))
-                .roles("ADMIN")
-                .build();
-
-        UserDetails user = User.withUsername("user")
-                .password(encoder.encode("123"))
-                .roles("USER")
-                .build();
-
-        return new InMemoryUserDetailsManager(admin, user);
+    public AuthenticationProvider authenticationProvider() {
+        DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider();
+        authenticationProvider.setUserDetailsService(userInfoService);
+        
+        // Bây giờ biến 'passwordEncoder' đã hợp lệ
+        authenticationProvider.setPasswordEncoder(passwordEncoder); 
+        
+        return authenticationProvider;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())
-            .authorizeHttpRequests((requests) -> requests
-                .requestMatchers("/", "/hello").permitAll()
+            .csrf(csrf -> csrf.disable()) 
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/", "/hello", "/user/new").permitAll()
                 .requestMatchers("/customer/**").authenticated()
             )
-            .formLogin((form) -> form
-                .defaultSuccessUrl("/hello", true) // QUAN TRỌNG: Chuyển hướng về hello sau khi login thành công
-                .permitAll()
-            )
-            .logout((logout) -> logout.permitAll());
+            .formLogin(Customizer.withDefaults())
+            .logout(logout -> logout.permitAll());
 
         return http.build();
     }
